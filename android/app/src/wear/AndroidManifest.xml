@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+ <uses-permission android:name="com.huawei.wearengine.permission.DEVICE_MANAGER"/>
+ <queries><package android:name="com.huawei.health"/></queries>
+ <application><meta-data android:name="com.huawei.hms.client.appid" android:value="appid=${huaweiAppId}"/></application>
+</manifest>

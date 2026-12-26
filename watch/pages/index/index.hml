@@ -1,0 +1,18 @@
+<div class="page">
+ <div class="row"><text class="tab" onclick="media">Media</text><text class="tab" onclick="players">Apps</text><text class="tab" onclick="tools">Tools</text></div>
+ <text class="status" onclick="refresh">{{status}}</text>
+ <div if="{{screen === 'media'}}" class="panel">
+  <div class="row"><text class="button" onclick="prev">Prev</text><text class="play" onclick="toggle">Play / Pause</text><text class="button" onclick="next">Next</text></div>
+  <div class="row"><text class="button" onclick="down">Vol -</text><text class="button" onclick="mute">Mute</text><text class="button" onclick="up">Vol +</text></div>
+  <div class="row"><text class="wide" onclick="back">-10s</text><text class="wide" onclick="forward">+10s</text></div>
+ </div>
+ <div if="{{screen === 'players'}}" class="panel">
+  <div class="row"><text class="wide" onclick="auto">Auto</text><text class="wide" onclick="spotify">Spotify</text></div>
+  <div class="row"><text class="wide" onclick="youtube">YouTube</text><text class="wide" onclick="ytmusic">YT Music</text></div>
+ </div>
+ <div if="{{screen === 'tools'}}" class="panel">
+  <text class="wide" onclick="battery">Phone battery</text>
+  <text class="metric">Counter: {{count}}</text><div class="row"><text class="button" onclick="minus">-</text><text class="button" onclick="resetCount">Reset</text><text class="button" onclick="plus">+</text></div>
+  <text class="metric">Stopwatch: {{seconds}} s</text><div class="row"><text class="wide" onclick="startStop">Start / Stop</text><text class="wide" onclick="resetTimer">Reset</text></div>
+ </div>
+</div>

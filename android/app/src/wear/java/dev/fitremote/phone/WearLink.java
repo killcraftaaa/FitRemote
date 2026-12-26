@@ -1,0 +1,29 @@
+package dev.fitremote.phone;
+import android.content.*;
+import android.os.*;
+import com.huawei.wearengine.HiWear;
+import com.huawei.wearengine.auth.*;
+import com.huawei.wearengine.device.Device;
+import com.huawei.wearengine.p2p.*;
+import java.nio.charset.StandardCharsets;
+final class WearLink {
+ static final boolean AVAILABLE=true;
+ static final String PEER="dev.fitremote.watch";
+ static final Handler MAIN=new Handler(Looper.getMainLooper());
+ static P2pClient client; static Receiver receiver; static int generation=0; static volatile String state="Not connected";
+ static void authorize(Context c,String fp){
+  c.getSharedPreferences("link",0).edit().putString("fp",fp).apply();
+  try {HiWear.getAuthClient(c).requestPermission(new AuthCallback(){public void onOk(Permission[] p){restore(c);}public void onCancel(){state="Authorization cancelled";}},Permission.DEVICE_MANAGER);}catch(Exception e){state="Authorization: "+e.getMessage();}
+ }
+ static void restore(Context c){MAIN.post(()->connect(c.getApplicationContext()));}
+ static void connect(Context c){
+  String fp=c.getSharedPreferences("link",0).getString("fp","").trim();if(fp.isEmpty()){state="Enter watch certificate fingerprint";return;} stop(); int run=generation;state="Finding watch";
+  try{HiWear.getDeviceClient(c).getBondedDevices().addOnSuccessListener(list->{MAIN.post(()->{if(run!=generation)return;Device chosen=null;for(Device d:list)if(d.isConnected()&&d.getName()!=null&&d.getName().toLowerCase(java.util.Locale.ROOT).contains("fit 4")){chosen=d;break;}if(chosen==null){state="No connected Fit 4 found";return;}register(c,chosen,fp,run);});}).addOnFailureListener(e->{if(run==generation)state="Discovery: "+e.getMessage();});}catch(Exception e){state="Discovery: "+e.getMessage();}
+ }
+ static void register(Context c,Device d,String fp,int run){
+  try{client=HiWear.getP2pClient(c);client.setPeerPkgName(PEER);client.setPeerFingerPrint(fp);receiver=new Receiver(){public void onReceiveMessage(Message m){if(m==null||m.getData()==null)return;byte[] raw=m.getData();if(raw.length>96)return;String cmd=new String(raw,StandardCharsets.UTF_8);MAIN.post(()->{if(run!=generation)return;String reply;try{reply=Media.command(c,cmd);}catch(Exception e){reply="Control failed";}send(d,reply);if(!cmd.equals("status")&&!cmd.equals("battery"))MAIN.postDelayed(()->{if(run==generation)send(d,Media.status(c));},400);});}};
+  client.registerReceiver(d,receiver).addOnSuccessListener(v->{if(run==generation)state="Receiver ready: "+d.getName();}).addOnFailureListener(e->{if(run==generation)state="Register: "+e.getMessage();});}catch(Exception e){state="Register: "+e.getMessage();}
+ }
+ static void send(Device d,String text){try{if(text.length()>220)text=text.substring(0,220);Message.Builder b=new Message.Builder();b.setPayload(text.getBytes(StandardCharsets.UTF_8));client.send(d,b.build(),new SendCallback(){public void onSendProgress(long p){}public void onSendResult(int code){if(code!=207)state="Send result "+code;}}).addOnFailureListener(e->state="Send: "+e.getMessage());}catch(Exception e){state="Send: "+e.getMessage();}}
+ static void stop(){generation++;if(client!=null&&receiver!=null)try{client.unregisterReceiver(receiver);}catch(Exception ignored){}receiver=null;client=null;state="Not connected";}
+}
