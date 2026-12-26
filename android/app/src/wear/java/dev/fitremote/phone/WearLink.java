@@ -1,6 +1,7 @@
 package dev.fitremote.phone;
 import android.content.*;
-import android.os.*;
+import android.os.Handler;
+import android.os.Looper;
 import com.huawei.wearengine.HiWear;
 import com.huawei.wearengine.auth.*;
 import com.huawei.wearengine.device.Device;
@@ -17,8 +18,8 @@ final class WearLink {
  }
  static void restore(Context c){MAIN.post(()->connect(c.getApplicationContext()));}
  static void connect(Context c){
-  String fp=c.getSharedPreferences("link",0).getString("fp","").trim();if(fp.isEmpty()){state="Enter watch certificate fingerprint";return;} stop(); int run=generation;state="Finding watch";
-  try{HiWear.getDeviceClient(c).getBondedDevices().addOnSuccessListener(list->{MAIN.post(()->{if(run!=generation)return;Device chosen=null;for(Device d:list)if(d.isConnected()&&d.getName()!=null&&d.getName().toLowerCase(java.util.Locale.ROOT).contains("fit 4")){chosen=d;break;}if(chosen==null){state="No connected Fit 4 found";return;}register(c,chosen,fp,run);});}).addOnFailureListener(e->{if(run==generation)state="Discovery: "+e.getMessage();});}catch(Exception e){state="Discovery: "+e.getMessage();}
+  String fp=c.getSharedPreferences("link",0).getString("fp","").trim().replace(":",""); stop(); int run=generation;state="Finding watch";
+  try{HiWear.getDeviceClient(c).getBondedDevices().addOnSuccessListener(list->{MAIN.post(()->{if(run!=generation)return;Device chosen=null;StringBuilder found=new StringBuilder();for(Device d:list){found.append(d.getName()).append(d.isConnected()?" (connected); ":" (offline); ");if(d.isConnected()&&d.getName()!=null&&d.getName().toLowerCase(java.util.Locale.ROOT).contains("fit 4"))chosen=d;}if(chosen==null){state="No connected Fit 4. Paired: "+found;return;}if(!fp.matches("[0-9a-fA-F]{64}")){state="Found "+chosen.getName()+"; watch app certificate needed";return;}register(c,chosen,fp,run);});}).addOnFailureListener(e->{if(run==generation)state="Discovery: "+e.getMessage();});}catch(Exception e){state="Discovery: "+e.getMessage();}
  }
  static void register(Context c,Device d,String fp,int run){
   try{client=HiWear.getP2pClient(c);client.setPeerPkgName(PEER);client.setPeerFingerPrint(fp);receiver=new Receiver(){public void onReceiveMessage(Message m){if(m==null||m.getData()==null)return;byte[] raw=m.getData();if(raw.length>96)return;String cmd=new String(raw,StandardCharsets.UTF_8);MAIN.post(()->{if(run!=generation)return;String reply;try{reply=Media.command(c,cmd);}catch(Exception e){reply="Control failed";}send(d,reply);if(!cmd.equals("status")&&!cmd.equals("battery"))MAIN.postDelayed(()->{if(run==generation)send(d,Media.status(c));},400);});}};
