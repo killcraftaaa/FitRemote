@@ -10,6 +10,18 @@ android {
   versionName '0.1'
   manifestPlaceholders = [huaweiAppId: project.findProperty('huaweiAppId') ?: 'UNCONFIGURED']
  }
+ if (System.getenv('FITREMOTE_KEYSTORE_PATH') && System.getenv('FITREMOTE_KEYSTORE_PASSWORD')) {
+  signingConfigs {
+   fitremote {
+    storeFile file(System.getenv('FITREMOTE_KEYSTORE_PATH'))
+    storePassword System.getenv('FITREMOTE_KEYSTORE_PASSWORD')
+    keyAlias 'fitremote'
+    keyPassword System.getenv('FITREMOTE_KEYSTORE_PASSWORD')
+    storeType 'PKCS12'
+   }
+  }
+  buildTypes { debug { signingConfig signingConfigs.fitremote } }
+ }
  flavorDimensions 'link'
  productFlavors {
   phone { dimension 'link' }
