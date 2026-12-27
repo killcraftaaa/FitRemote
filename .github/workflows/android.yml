@@ -40,9 +40,27 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Prepare persistent signing key if configured
+        env:
+          KEYSTORE_BASE64: ${{ secrets.FITREMOTE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.FITREMOTE_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            umask 077
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/fitremote.p12"
+            echo "FITREMOTE_KEYSTORE_PATH=$RUNNER_TEMP/fitremote.p12" >> "$GITHUB_ENV"
+          elif [ -n "$KEYSTORE_BASE64" ] || [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Both signing secrets are required"; exit 1
+          else
+            echo "::warning::Unregistered debug signing identity; Huawei authorization will not work without registration"
+          fi
       - run: gradle -p android :app:assembleWearDebug
         env:
           ORG_GRADLE_PROJECT_huaweiAppId: ${{ vars.HUAWEI_APP_ID }}
+          FITREMOTE_KEYSTORE_PASSWORD: ${{ secrets.FITREMOTE_KEYSTORE_PASSWORD }}
+      - name: Remove temporary signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/fitremote.p12"
       - uses: actions/upload-artifact@v4
         with:
           name: fit-remote-wear-debug
